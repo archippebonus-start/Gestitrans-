@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GestiTrans</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1f3a5f">
+<meta name="claude:search" content="Suivi des ventes, achats et dettes de mobile money sur Airtel, Orange et Vodacom, avec conversion entre unités, francs et dollars.">
+<style>
+:root{color-scheme:light;--bg:#f4f5fa;--c:#fff;--t:#14172b;--m:#6b7089;--a:#1f3a5f;--l:#e6e8f2}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0e0f1a;--c:#191b2b;--t:#eef0fa;--m:#9a9fba;--a:#8fb0da;--l:#2a2d42}}
+*{box-sizing:border-box}body{margin:0 auto;background:var(--bg);color:var(--t);font:15px/1.45 system-ui,sans-serif;padding:0 16px 100px;max-width:520px}
+h1{font-size:18px;margin:0 -16px;padding:16px 20px 66px;background:#1f3a5f;color:#fff}
+#v{margin-top:-52px}
+input,select,button{font:inherit;height:50px;padding:0 14px;border-radius:12px;border:1px solid var(--l);background:var(--c);color:var(--t);width:100%}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--a)}input[type=checkbox]{height:auto}
+label{display:block;margin-top:12px;color:var(--m);font-size:13px}
+button{cursor:pointer;font-weight:600}button:active{transform:scale(.96)}.p{background:#1f3a5f;color:#fff;border:0;margin-top:18px}
+.card,.hero,.form{background:var(--c);border-radius:18px;padding:16px;margin-bottom:12px;box-shadow:0 2px 10px #14172b14}
+.hero strong{display:block;font-size:34px;margin:4px 0}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:16px 0}
+.quick button{height:auto;border:0;background:none;padding:0;font-size:12px}
+.quick svg{display:block;margin:0 auto 6px;width:54px;height:54px;padding:15px;border-radius:18px;background:var(--c);color:var(--a);box-shadow:0 2px 10px #14172b1f}
+.item{display:flex;align-items:center;gap:12px}.item i{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:var(--t);font-style:normal;font-weight:700;background:var(--bg);border:2px solid var(--n)}
+.item div{flex:1}.item b:last-child{text-align:right}
+.Airtel{--n:#e4002b}.Orange{--n:#e56a00}.Vodacom{--n:#8b1c8f}
+.card[class*=" "]{border-left:3px solid var(--n)}.card.item{border:0;padding:14px 16px}
+.hero{text-align:center;padding:20px}p b{font-size:13px;color:var(--m)}
+.row{display:flex;gap:8px}.card .row button{height:36px;padding:0 4px;font-size:13px;margin-top:12px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--c);padding:6px;box-shadow:0 -2px 12px #14172b1a}
+nav button{border:0;height:54px;padding:0;font-size:11px;color:var(--m);background:none}nav svg{display:block;margin:0 auto 3px;width:24px;height:24px}nav .on{color:var(--a)}
+small{color:var(--m)}
+</style></head><body>
+<h1>GestiTrans</h1><main id="v"></main><nav id="n"></nav>
+<script>
+const R=['Airtel','Orange','Vodacom'],K='gestitrans_v2';
+let d={tx:[],fc:2350,u:100,pin:''},tab='Accueil',edit=null;
+try{d=Object.assign(d,JSON.parse(localStorage.getItem(K))||{})}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(d))}catch(e){tell('Sauvegarde impossible sur cet appareil.')}};
+const $=i=>document.getElementById(i),f=n=>(+n).toLocaleString('fr-FR',{maximumFractionDigits:2});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const now=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);
+function ask(msg,field,val){return new Promise(res=>{const m=document.createElement('dialog');
+ m.style.cssText='border:0;border-radius:18px;padding:18px;background:var(--c);color:var(--t);width:90%;max-width:360px';
+ m.innerHTML=`<p>${msg}</p>${field?`<input type="${field}" inputmode="decimal" value="${val??''}">`:''}<div class="row"><button>Annuler</button><button class="p" style="margin:0">OK</button></div>`;
+ m.querySelector('.row').style.marginTop='12px';document.body.append(m);
+ const [no,ok]=m.querySelectorAll('button');const end=v=>{m.remove();res(v)};
+ no.onclick=()=>end(null);ok.onclick=()=>end(field?m.querySelector('input').value:true);m.oncancel=()=>end(null);m.showModal()})}
+const tell=x=>ask(x);
+async function admin(){
+ if(!d.pin){const p=await ask('Créez le code administrateur (4 chiffres ou plus)','password');if(p===null)return false;if(p.length<4){await tell('Code trop court');return false}d.pin=p;save();return true}
+ const p=await ask('Code administrateur','password');if(p===null)return false;if(p!==d.pin){await tell('Accès refusé');return false}return true}
+function conv(q,unit){const usd=unit=='usd'?q:unit=='fc'?q/d.fc:q/d.u;return{usd,fc:usd*d.fc,u:usd*d.u}}
+const money=x=>`${f(x.u)} unités · ${f(x.fc)} FC · ${f(x.usd)} $`;
+function card(t,debt){return `<div class="card ${t.net}"><b>${t.type} ${t.prod.toLowerCase()} : ${esc(t.nom)}</b><br>
+<small>${esc(t.num)} · ${t.net} · ${t.date.replace('T',' à ')}</small><br>${money(t)}
+${t.dette?'<br><b style="color:#e4572e">Dette non payée</b>':''}
+<div class="row">${debt?`<button onclick="paid(${t.id})">Marquer payée</button>`:''}<button onclick="mod(${t.id})">Modifier</button><button onclick="del(${t.id})">Supprimer</button></div></div>`}
+function sum(a){return a.reduce((s,t)=>({usd:s.usd+t.usd,fc:s.fc+t.fc,u:s.u+t.u}),{usd:0,fc:0,u:0})}
+const I=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${{Accueil:'M3 11l9-8 9 8M5 10v10h14V10',Nouveau:'M12 5v14M5 12h14',Historique:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',Dettes:'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-8 14-8 14 0M17 4a4 4 0 010 7M18 15c3 1 4 3 4 6',Taux:'M4 8h14l-4-4M20 16H6l4 4',Vente:'M7 17L17 7M8 7h9v9',Achat:'M17 7L7 17M16 17H7V8'}[n]}"/></svg>`;
+function start(type){go('Nouveau');$('type').value=type}
+function show(){
+ $('n').innerHTML=['Accueil','Nouveau','Historique','Dettes','Taux'].map(x=>`<button class="${x==tab?'on':''}" onclick="go('${x}')">${I(x)}${x}</button>`).join('');
+ const v=$('v'),list=[...d.tx].sort((a,b)=>b.date.localeCompare(a.date));
+ if(tab=='Accueil'){const today=list.filter(t=>t.date.slice(0,10)==now().slice(0,10));
+  const all=sum(today.filter(t=>t.type=='Vente'));
+  const quick=[['Vente',"start('Vente')"],['Achat',"start('Achat')"],['Dettes',"go('Dettes')"],['Taux',"go('Taux')"]];
+  v.innerHTML=`<div class="hero"><small>Ventes d’aujourd’hui</small><strong>${f(all.fc)} FC</strong><small>${f(all.u)} unités, soit ${f(all.usd)} $</small></div><div class="quick">${quick.map(([n,go])=>`<button onclick="${go}">${I(n)}${n}</button>`).join('')}</div><p><b>Mes réseaux</b></p>`+
+  R.map(r=>{const q=k=>sum(today.filter(t=>t.net==r&&t.type==k)),x=q('Vente'),y=q('Achat');return `<div class="card item ${r}"><i>${r[0]}</i><div><b>${r}</b><br><small>Achats : ${f(y.fc)} FC</small></div><b>${f(x.fc)} FC<br><small>vendus</small></b></div>`}).join('')+
+  `<div class="card"><small>Dettes non payées</small><br><b>${money(sum(d.tx.filter(t=>t.dette)))}</b></div>`}
+ if(tab=='Nouveau'){const t=edit||{type:'Vente',net:'Airtel',prod:'Unités',nom:'',num:'',q:'',unit:'u',date:now()};
+  const sel=(id,l,o)=>`<label>${l}<select id="${id}">${o.map(([a,b])=>`<option value="${a}" ${t[id]==a?'selected':''}>${b}</option>`).join('')}</select></label>`;
+  const same=a=>a.map(x=>[x,x]);
+  v.innerHTML=sel('type','Opération',same(['Vente','Achat']))+sel('net','Réseau',same(R))+sel('prod','Produit',same(['Unités','Argent']))+
+  `<label>Nom<input id="nom" value="${esc(t.nom)}"></label><label>Numéro<input id="num" type="tel" value="${esc(t.num)}"></label>
+  <label>Quantité<input id="q" type="number" min="0" step="any" value="${t.q}" oninput="pre()"></label>`+
+  sel('unit','Saisie en',[['u','Unités'],['fc','Francs (FC)'],['usd','Dollars ($)']])+
+  `<p id="pv"></p><label>Date et heure<input id="date" type="datetime-local" value="${t.date}"></label>
+  <label><input type="checkbox" id="dette" style="width:auto" ${t.dette?'checked':''}> Non payé (dette)</label>
+  <button class="p" onclick="add()">Enregistrer</button>`;$('unit').onchange=pre;pre()}
+ if(tab=='Historique')v.innerHTML=list.map(t=>card(t)).join('')||'<p>Aucune transaction. Touchez « Nouveau » pour commencer.</p>';
+ if(tab=='Dettes')v.innerHTML=list.filter(t=>t.dette).map(t=>card(t,t.type=='Vente')).join('')||'<p>Aucune dette en cours.</p>';
+ if(tab=='Taux')v.innerHTML=`<p>1 $ = ${f(d.fc)} FC = ${f(d.u)} unités</p><button class="p" onclick="rate()">Modifier le taux (administrateur)</button>`;
+}
+function pre(){const e=edit,q=+$('q').value,u=$('unit').value;$('pv').textContent=money(e&&q==e.q&&u==e.unit?e:conv(q,u))}
+function sell(k){go('Nouveau');$('type').value=k}
+function go(x){tab=x;edit=null;show()}
+function add(){
+ const t={};['type','net','prod','nom','num','unit','date'].forEach(k=>t[k]=$(k).value.trim());
+ t.q=+$('q').value;t.dette=$('dette').checked;
+ if(!t.nom||!t.num||!(t.q>0)||!t.date)return tell('Remplissez le nom, le numéro, la quantité et la date.');
+ const same=edit&&edit.q==t.q&&edit.unit==t.unit;
+ Object.assign(t,same?{usd:edit.usd,fc:edit.fc,u:edit.u}:conv(t.q,t.unit));
+ t.id=edit?edit.id:Date.now();d.tx=d.tx.filter(x=>x.id!=t.id).concat(t);save();go('Historique')}
+async function mod(id){if(await admin()){edit=d.tx.find(t=>t.id==id);tab='Nouveau';show()}}
+async function del(id){if(await admin()&&await ask('Supprimer cette transaction ?')){d.tx=d.tx.filter(t=>t.id!=id);save();show()}}
+async function paid(id){if(await admin()){d.tx.find(t=>t.id==id).dette=false;save();show()}}
+async function rate(){if(!await admin())return;const a=+await ask('1 $ en francs','text',d.fc);if(!a)return;const b=+await ask('1 $ en unités','text',d.u);if(a>0&&b>0){d.fc=a;d.u=b;save();show()}}
+show();
+</script><script>if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js')</script></body></html>
